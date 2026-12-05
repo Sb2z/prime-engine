@@ -1,0 +1,36 @@
+# Essais de prime-engine à chaque poussée et chaque pull request.
+# Chaque test_*.py est un script autonome qui sort en erreur s'il échoue.
+# Aucun secret, aucun ordre, aucun accès au réseau attendu.
+name: essais
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Essais
+        env:
+          TZ: UTC
+        run: |
+          # test_skeptic_scope.py lit des fichiers du poste de Samuel : il ne tourne que là-bas.
+          echec=0
+          for t in test_*.py; do
+            if [ "$t" = "test_skeptic_scope.py" ]; then echo "::notice::$t ignoré (données du poste)"; continue; fi
+            echo "::group::$t"
+            if ! timeout 120 python "$t"; then echo "::error::$t échoue"; echec=1; fi
+            echo "::endgroup::"
+          done
+          exit $echec
